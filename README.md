@@ -45,12 +45,16 @@ TechLabInventory/
 │   ├── Servidor.java
 │   ├── EstacaoTrabalho.java
 │   ├── DispositivoRede.java
-│   └── ChamadoSuporte.java
+│   ├── ChamadoSuporte.java
+│   ├── INotificavel.java
+│   ├── EquipamentoNaoEncontradoException.java
+│   └── StatusAtivoInvalidoException.java
 │
 ├── repository/
 │   ├── AtivoArquivoRepository.java
 │   ├── AtivoJsonRepository.java
-│   └── ChamadoArquivoRepository.java
+│   ├── ChamadoArquivoRepository.java
+│   └── IPersistencia.java
 │
 ├── service/
 │   └── AtivoService.java
@@ -59,6 +63,8 @@ TechLabInventory/
 │   └── sqlite-jdbc-3.53.4.0.jar
 │
 ├── ConexaoBanco.java
+├── IConexaoBD.java
+├── FalhaConexaoBDException.java
 ├── Main.java
 ├── MainArquivos.java
 ├── MainHeranca.java
@@ -129,6 +135,75 @@ Implementação de métodos para armazenar e recuperar informações utilizando 
 - Importação e reconstrução dos objetos a partir do arquivo.
 - Implementação manual da leitura e escrita, sem bibliotecas externas de JSON.
 
+## Arquitetura do projeto
+
+O projeto foi organizado em pacotes, separando as responsabilidades das classes:
+
+- **model:** contém as classes principais do sistema, incluindo ativos e chamados.
+- **dao:** realiza as operações de acesso e manipulação dos dados no banco SQLite.
+- **service:** reúne operações de busca, filtragem e ordenação dos ativos em memória.
+- **dto:** organiza os dados dos ativos e chamados para transporte.
+- **repository:** reúne as operações de persistência e recuperação de dados em arquivos.
+- **domain:** contém a classe utilizada na persistência de ativos em arquivos.
+
+### Diagrama de classes — Herança
+
+```mermaid
+classDiagram
+    class AtivoTI {
+        <<abstract>>
+        -int id
+        -String codigoPatrimonio
+        -String modelo
+        -LocalDate dataAquisicao
+        -String status
+        -double valor
+        +calcularCustoManutencaoMensal()*
+    }
+
+    class Servidor {
+        -String ipEstatico
+        -String sistemaOperacional
+    }
+
+    class EstacaoTrabalho {
+        -String setor
+        -String monitor
+    }
+
+    class DispositivoRede {
+        -String tipoDispositivo
+        -int quantidadePortas
+    }
+
+    AtivoTI <|-- Servidor
+    AtivoTI <|-- EstacaoTrabalho
+    AtivoTI <|-- DispositivoRede
+```
+
+### Diagrama de funcionamento — Persistência com SQLite
+
+```mermaid
+flowchart TD
+    A[Main] --> B[Service]
+    A --> C[DAO]
+    B --> D[Model]
+    C --> E[ConexaoBanco]
+    E --> F[(Banco SQLite)]
+    C --> D
+    A --> G[DTO]
+```
+
+### Diagrama de persistência em arquivos
+
+```mermaid
+flowchart TD
+    A[MainArquivos] --> B[Repository]
+    B --> C[Arquivo CSV]
+    B --> D[Arquivo JSON]
+    B --> E[Arquivo TXT]
+```
+
 ## Organização e conceitos aplicados
 
 Durante o desenvolvimento foram utilizados conceitos como:
@@ -152,7 +227,7 @@ Durante o desenvolvimento foram utilizados conceitos como:
 
 ### Executar a parte de persistência em arquivos
 
-Compilar:
+**Compilar:**
 
 ```bash
 mkdir -p bin
@@ -160,7 +235,7 @@ mkdir -p bin
 javac -d bin MainArquivos.java domain/AtivoTI.java repository/*.java
 ```
 
-Executar:
+**Executar:**
 
 ```bash
 java -cp bin MainArquivos
@@ -170,13 +245,13 @@ A execução realiza os testes de exportação e importação dos dados em CSV e
 
 ### Executar a parte de JDBC e SQLite
 
-Compilar todos os arquivos Java:
+**Compilar todos os arquivos Java:**
 
 ```bash
 javac -cp "lib/sqlite-jdbc-3.53.4.0.jar" $(find . -name "*.java" -not -path "./.git/*" -not -path "./bin/*")
 ```
 
-Executar:
+**Executar:**
 
 ```bash
 java -cp ".:lib/sqlite-jdbc-3.53.4.0.jar" Main
