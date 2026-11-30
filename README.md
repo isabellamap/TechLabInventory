@@ -1,6 +1,6 @@
 # TechLab Inventory
 
-Projeto desenvolvido em Java para a disciplina de Programação, com foco no gerenciamento de ativos de TI e na persistência de dados.
+Projeto desenvolvido em Java para a disciplina de Programação Orientada a Objetos, com foco no gerenciamento de ativos de TI e chamados de suporte, aplicando conceitos de POO e persistência de dados.
 
 O projeto reúne duas abordagens de armazenamento: persistência em banco de dados SQLite utilizando JDBC e persistência em arquivos nos formatos CSV, TXT e JSON.
 
@@ -8,10 +8,12 @@ O projeto reúne duas abordagens de armazenamento: persistência em banco de dad
 
 - Aplicar conceitos de Programação Orientada a Objetos (POO).
 - Trabalhar com encapsulamento, construtores, getters e setters.
-- Implementar operações de cadastro, consulta, atualização e exclusão de ativos.
+- Implementar herança e polimorfismo.
+- Desenvolver operações de cadastro, consulta, atualização e exclusão de ativos e chamados.
 - Compreender a conexão entre Java e banco de dados utilizando JDBC.
+- Trabalhar com coleções, filtros e ordenação de dados.
 - Desenvolver operações de leitura e escrita de arquivos.
-- Aplicar tratamento de exceções e boas práticas de organização do código.
+- Aplicar validação de dados e tratamento de exceções.
 
 ## Tecnologias utilizadas
 
@@ -34,8 +36,15 @@ TechLabInventory/
 ├── domain/
 │   └── AtivoTI.java
 │
+├── dto/
+│   ├── AtivoDTO.java
+│   └── ChamadoDTO.java
+│
 ├── model/
 │   ├── AtivoTI.java
+│   ├── Servidor.java
+│   ├── EstacaoTrabalho.java
+│   ├── DispositivoRede.java
 │   └── ChamadoSuporte.java
 │
 ├── repository/
@@ -43,12 +52,16 @@ TechLabInventory/
 │   ├── AtivoJsonRepository.java
 │   └── ChamadoArquivoRepository.java
 │
+├── service/
+│   └── AtivoService.java
+│
 ├── lib/
 │   └── sqlite-jdbc-3.53.4.0.jar
 │
 ├── ConexaoBanco.java
 ├── Main.java
 ├── MainArquivos.java
+├── MainHeranca.java
 └── .gitignore
 ```
 
@@ -56,31 +69,62 @@ TechLabInventory/
 
 ### 1. Persistência com JDBC e SQLite
 
-Implementação da conexão entre Java e SQLite, com operações de gerenciamento de ativos e chamados de suporte.
+Implementação da conexão entre Java e SQLite, com operações de gerenciamento de ativos de TI e chamados de suporte.
 
 Principais funcionalidades:
 
-- Cadastro de ativos de TI.
-- Consulta e listagem de ativos.
-- Atualização e exclusão de registros.
-- Registro de chamados vinculados aos ativos.
+- Cadastro, consulta, listagem, atualização e exclusão de ativos.
+- Cadastro, consulta, atualização e exclusão de chamados.
+- Relacionamento entre chamados e ativos.
+- Recuperação dos dados dos ativos relacionados aos chamados.
 - Utilização de comandos SQL e operações CRUD.
+- Utilização de `PreparedStatement` nas operações com o banco de dados.
+- Proteção contra exclusão de ativos que possuem chamados vinculados.
 
-### 2. Persistência em arquivos
+### 2. Herança e polimorfismo
+
+Implementação de uma classe abstrata `AtivoTI`, utilizada como base para os diferentes tipos de equipamentos.
+
+Subclasses desenvolvidas:
+
+- **Servidor:** possui IP estático e sistema operacional.
+- **EstacaoTrabalho:** possui setor e monitor.
+- **DispositivoRede:** possui tipo de dispositivo e quantidade de portas.
+
+Também foram aplicados encapsulamento, construtores, métodos sobrescritos e validação dos atributos.
+
+### 3. Coleções e DTOs
+
+Utilização de coleções e estruturas para organizar e consultar os dados dos ativos.
+
+Funcionalidades implementadas:
+
+- Listagem e busca de ativos por ID e modelo.
+- Filtros por status e valor mínimo.
+- Ordenação por valor, modelo e data de aquisição.
+- Utilização de listas, `ArrayList`, Streams e `Comparator`.
+- Criação de DTOs para organizar os dados apresentados:
+  - `AtivoDTO`
+  - `ChamadoDTO`
+
+### 4. Persistência em arquivos
 
 Implementação de métodos para armazenar e recuperar informações utilizando arquivos físicos.
 
 **CSV — Ativos de TI**
+
 - Exportação de uma lista de ativos para `ativos.csv`.
 - Importação dos registros para reconstrução dos objetos.
 - Utilização de UTF-8 e formatação decimal com `Locale.US`.
 
 **TXT — Registro de chamados**
+
 - Gravação do histórico de finalização de chamados em `chamados.txt`.
 - Utilização do modo de anexação (`APPEND`), preservando os registros anteriores.
 - Inclusão de data, horário, identificação, descrição e status do chamado.
 
 **JSON — Ativos de TI**
+
 - Exportação dos ativos para `ativos.json`.
 - Importação e reconstrução dos objetos a partir do arquivo.
 - Implementação manual da leitura e escrita, sem bibliotecas externas de JSON.
@@ -90,13 +134,16 @@ Implementação de métodos para armazenar e recuperar informações utilizando 
 Durante o desenvolvimento foram utilizados conceitos como:
 
 - Programação Orientada a Objetos.
+- Classes abstratas, herança e polimorfismo.
 - Encapsulamento e validação de dados.
 - Separação de responsabilidades entre classes.
+- Interfaces e tratamento de exceções.
+- Coleções e manipulação de dados.
 - Persistência e recuperação de dados.
-- Tratamento de exceções (`IOException` e outras exceções).
 - Utilização de `try-with-resources`.
 - Manipulação de arquivos com `java.io` e `java.nio.file`.
 - Operações CRUD com JDBC.
+- Utilização de `PreparedStatement`.
 - Versionamento com Git.
 
 ## Como executar
@@ -123,18 +170,16 @@ A execução realiza os testes de exportação e importação dos dados em CSV e
 
 ### Executar a parte de JDBC e SQLite
 
-Compilar:
+Compilar todos os arquivos Java:
 
 ```bash
-mkdir -p bin
-
-javac -cp "lib/sqlite-jdbc-3.53.4.0.jar" -d bin ConexaoBanco.java Main.java dao/*.java model/*.java
+javac -cp "lib/sqlite-jdbc-3.53.4.0.jar" $(find . -name "*.java" -not -path "./.git/*" -not -path "./bin/*")
 ```
 
-Executar no Linux ou GitHub Codespaces:
+Executar:
 
 ```bash
-java -cp "bin:lib/sqlite-jdbc-3.53.4.0.jar" Main
+java -cp ".:lib/sqlite-jdbc-3.53.4.0.jar" Main
 ```
 
 No Windows, substitua o separador `:` do classpath por `;`.

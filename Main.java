@@ -1,26 +1,35 @@
 import java.sql.Connection;
-import java.sql.DriverManager;
 import java.sql.SQLException;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Collectors;
 
 import dao.AtivoDAO;
 import dao.ChamadoDAO;
+import dto.AtivoDTO;
+import dto.ChamadoDTO;
 import model.AtivoTI;
 import model.ChamadoSuporte;
+import model.DispositivoRede;
 import model.EstacaoTrabalho;
+import model.Servidor;
+import model.StatusAtivoInvalidoException;
+import service.AtivoService;
 
 public class Main {
 
     public static void main(String[] args) {
 
         try {
-            // Inicializa o banco de dados.
-            ConexaoBanco.inicializarBanco();
+            ConexaoBanco banco = new ConexaoBanco();
 
-            try (Connection conexao =
-                    DriverManager.getConnection("jdbc:sqlite:techlab.db")) {
+            IConexaoBD conexaoBD = banco;
 
-                // Ativa as chaves estrangeiras.
+            banco.inicializarBanco();
+
+            try (Connection conexao = conexaoBD.obterConexao()) {
+
                 try (var stmt = conexao.createStatement()) {
                     stmt.execute("PRAGMA foreign_keys = ON;");
                 }
@@ -28,23 +37,90 @@ public class Main {
                 AtivoDAO ativoDAO = new AtivoDAO(conexao);
                 ChamadoDAO chamadoDAO = new ChamadoDAO(conexao);
 
-                // Criando uma estação de trabalho.
-                AtivoTI novoAtivo = new EstacaoTrabalho(
-                    0,
-                    "Notebook Dell Latitude",
-                    "PAT-2026-001",
-                    4500.00,
-                    "TI",
-                    "Dell 24 polegadas"
+                AtivoService ativoService = new AtivoService();
+
+                // =========================================
+                // TESTE DE PERSISTÊNCIA DAS TRÊS SUBCLASSES
+                // =========================================
+
+                System.out.println("\n=== TESTE DAS SUBCLASSES ===");
+
+                List<AtivoTI> ativosTeste = new ArrayList<>();
+
+                AtivoTI servidor = new Servidor(
+                        0,
+                        "Servidor Dell PowerEdge",
+                        "PAT-2026-002",
+                        12000.00,
+                        "192.168.0.10",
+                        "Ubuntu Server"
                 );
 
-                // CREATE: inserir ativo.
+                AtivoTI estacao = new EstacaoTrabalho(
+                        0,
+                        "Desktop Dell OptiPlex",
+                        "PAT-2026-003",
+                        5200.00,
+                        "Administrativo",
+                        "Dell 24 polegadas"
+                );
+
+                AtivoTI dispositivo = new DispositivoRede(
+                        0,
+                        "Switch Cisco",
+                        "PAT-2026-004",
+                        2500.00,
+                        "Switch",
+                        24
+                );
+
+                // Cadastra os três tipos no banco.
+                ativoDAO.inserir(servidor);
+                ativoDAO.inserir(estacao);
+                ativoDAO.inserir(dispositivo);
+
+                // Recupera os ativos cadastrados.
+                List<AtivoTI> todosAtivos = ativoDAO.listar();
+
+                for (AtivoTI ativo : todosAtivos) {
+
+                    if (ativo.getCodigoPatrimonio().equals("PAT-2026-002")
+                            || ativo.getCodigoPatrimonio().equals("PAT-2026-003")
+                            || ativo.getCodigoPatrimonio().equals("PAT-2026-004")) {
+
+                        ativosTeste.add(ativo);
+                        System.out.println(ativo);
+                    }
+                }
+
+                // Confere se os três tipos foram recuperados.
+                System.out.println("\n=== VERIFICAÇÃO DOS TIPOS ===");
+
+                for (AtivoTI ativo : ativosTeste) {
+                    System.out.println(
+                            "Tipo recuperado: " +
+                            ativo.getClass().getSimpleName()
+                    );
+                }
+
+                // =========================================
+                // CADASTRO E CONSULTA DE ATIVOS
+                // =========================================
+
+                System.out.println("\n=== ATIVOS CADASTRADOS ===");
+
+                AtivoTI novoAtivo = new EstacaoTrabalho(
+                        0,
+                        "Notebook Dell Latitude",
+                        "PAT-2026-001",
+                        4500.00,
+                        "TI",
+                        "Dell 24 polegadas"
+                );
+
                 ativoDAO.inserir(novoAtivo);
 
-                // READ: listar ativos.
                 List<AtivoTI> ativos = ativoDAO.listar();
-
-                System.out.println("=== ATIVOS CADASTRADOS ===");
 
                 for (AtivoTI ativo : ativos) {
                     System.out.println(ativo);
@@ -55,54 +131,200 @@ public class Main {
                     return;
                 }
 
-                // Recuperar o último ativo da lista.
-                AtivoTI ativoSalvo = ativos.get(ativos.size() - 1);
+                AtivoTI ativoSalvo = null;
 
-                // Criar e salvar um chamado.
+                // Localiza o notebook utilizado nos testes.
+                for (AtivoTI ativo : ativos) {
+                    if (ativo.getCodigoPatrimonio().equals("PAT-2026-001")) {
+                        ativoSalvo = ativo;
+                    }
+                }
+
+                if (ativoSalvo == null) {
+                    System.out.println("Ativo de teste não encontrado.");
+                    return;
+                }
+
+                // Carrega os ativos do banco para a lista em memória.
+                for (AtivoTI ativo : ativos) {
+                    ativoService.adicionar(ativo);
+                }
+
+                // =========================================
+                // BUSCAS, FILTROS E ORDENAÇÕES
+                // =========================================
+
+                System.out.println("\n=== BUSCA POR ID ===");
+                System.out.println(
+                        ativoService.buscarPorId(ativoSalvo.getId())
+                );
+
+                System.out.println("\n=== BUSCA POR MODELO ===");
+                ativoService.buscarPorModelo("Notebook")
+                        .forEach(System.out::println);
+
+                System.out.println("\n=== FILTRO POR STATUS ===");
+                ativoService.filtrarPorStatus("ATIVO")
+                        .forEach(System.out::println);
+
+                System.out.println("\n=== FILTRO POR VALOR MÍNIMO ===");
+                ativoService.filtrarPorValorMinimo(1000.00)
+                        .forEach(System.out::println);
+
+                System.out.println("\n=== ORDENAÇÃO POR VALOR ===");
+                ativoService.ordenarPorValor()
+                        .forEach(System.out::println);
+
+                System.out.println("\n=== ORDENAÇÃO POR MODELO ===");
+                ativoService.ordenarPorModelo()
+                        .forEach(System.out::println);
+
+                System.out.println("\n=== ORDENAÇÃO POR DATA ===");
+                ativoService.ordenarPorDataAquisicao()
+                        .forEach(System.out::println);
+
+                // =========================================
+                // TESTE DE DTO DE ATIVO
+                // =========================================
+
+                System.out.println("\n=== ATIVOS EM DTO ===");
+
+                List<AtivoDTO> ativosDTO = ativos.stream()
+                        .map(AtivoDTO::new)
+                        .collect(Collectors.toList());
+
+                ativosDTO.forEach(System.out::println);
+
+                // =========================================
+                // TESTE DE VALIDAÇÃO
+                // =========================================
+
+                System.out.println("\n=== TESTE DE STATUS INVÁLIDO ===");
+
+                try {
+                    ativoSalvo.setStatus("QUEBRADO");
+
+                } catch (StatusAtivoInvalidoException e) {
+                    System.out.println(
+                            "Erro de validação: " + e.getMessage()
+                    );
+                }
+
+                // =========================================
+                // CRUD DE CHAMADOS
+                // =========================================
+
+                System.out.println("\n=== CADASTRO DE CHAMADO ===");
+
                 ChamadoSuporte chamado = new ChamadoSuporte(
-                    0,
-                    "Troca de teclado defeituoso",
-                    "ABERTO",
-                    ativoSalvo
+                        0,
+                        "Troca de teclado",
+                        "Teclado do notebook apresenta defeito.",
+                        "ALTA",
+                        LocalDateTime.now(),
+                        "ABERTO",
+                        ativoSalvo
                 );
 
                 chamadoDAO.salvar(chamado);
 
-                System.out.println("\nChamado registrado com sucesso!");
-
-                // UPDATE: atualizar os dados do ativo.
-                ativoSalvo.setModelo("Notebook Dell Latitude 5420");
-                ativoSalvo.setValor(4800.00);
-
-                boolean atualizado = ativoDAO.atualizar(ativoSalvo);
-
-                if (atualizado) {
-                    System.out.println("\nAtivo atualizado com sucesso!");
-                }
-
-                // Listar chamados vinculados ao ativo.
-                System.out.println("\n=== CHAMADOS DO ATIVO ===");
+                System.out.println("Chamado registrado com sucesso!");
 
                 List<ChamadoSuporte> chamados =
-                    chamadoDAO.listarPorAtivo(ativoSalvo.getId());
+                        chamadoDAO.listarPorAtivo(ativoSalvo.getId());
 
-                for (ChamadoSuporte c : chamados) {
-                    System.out.println(c);
+                if (chamados.isEmpty()) {
+                    System.out.println("Nenhum chamado encontrado.");
+                    return;
                 }
 
-                // Testar INNER JOIN.
+                ChamadoSuporte chamadoSalvo =
+                        chamados.get(chamados.size() - 1);
+
+                // =========================================
+                // BUSCA DE CHAMADO POR ID
+                // =========================================
+
+                System.out.println("\n=== BUSCA DE CHAMADO POR ID ===");
+
+                ChamadoSuporte chamadoEncontrado =
+                        chamadoDAO.buscarPorId(chamadoSalvo.getId());
+
+                System.out.println(chamadoEncontrado);
+
+                // =========================================
+                // ATUALIZAÇÃO DE CHAMADO
+                // =========================================
+
+                System.out.println("\n=== ATUALIZAÇÃO DE CHAMADO ===");
+
+                chamadoSalvo.setTitulo("Troca de teclado e revisão");
+                chamadoSalvo.setDescricao(
+                        "Teclado substituído e equipamento revisado."
+                );
+                chamadoSalvo.setPrioridade("MEDIA");
+                chamadoSalvo.setStatus("EM_ANDAMENTO");
+
+                boolean chamadoAtualizado =
+                        chamadoDAO.atualizar(chamadoSalvo);
+
+                if (chamadoAtualizado) {
+                    System.out.println("Chamado atualizado com sucesso!");
+                } else {
+                    System.out.println("Não foi possível atualizar o chamado.");
+                }
+
+                System.out.println("\n=== CHAMADO APÓS ATUALIZAÇÃO ===");
+
+                ChamadoSuporte chamadoAtualizadoBanco =
+                        chamadoDAO.buscarPorId(chamadoSalvo.getId());
+
+                System.out.println(chamadoAtualizadoBanco);
+
+                // =========================================
+                // TESTE DE DTO DE CHAMADO
+                // =========================================
+
+                System.out.println("\n=== CHAMADO EM DTO ===");
+
+                ChamadoDTO chamadoDTO =
+                        new ChamadoDTO(chamadoAtualizadoBanco);
+
+                System.out.println(chamadoDTO);
+
+                // =========================================
+                // CONSULTA COM INNER JOIN
+                // =========================================
+
                 System.out.println(
-                    "\n=== CHAMADOS COM DADOS COMPLETOS DOS ATIVOS ==="
+                        "\n=== CHAMADOS COM DADOS DOS ATIVOS ==="
                 );
 
                 List<ChamadoSuporte> chamadosComAtivo =
-                    chamadoDAO.listarTodosComAtivo();
+                        chamadoDAO.listarTodosComAtivo();
 
-                for (ChamadoSuporte c : chamadosComAtivo) {
-                    System.out.println(c);
+                chamadosComAtivo.forEach(System.out::println);
+
+                // =========================================
+                // ATUALIZAÇÃO DE ATIVO
+                // =========================================
+
+                System.out.println("\n=== ATUALIZAÇÃO DE ATIVO ===");
+
+                ativoSalvo.setModelo("Notebook Dell Latitude 5420");
+                ativoSalvo.setValor(4800.00);
+
+                boolean ativoAtualizado =
+                        ativoDAO.atualizar(ativoSalvo);
+
+                if (ativoAtualizado) {
+                    System.out.println("Ativo atualizado com sucesso!");
                 }
 
-                // Tentar excluir o ativo enquanto possui chamado.
+                // =========================================
+                // TESTE DE EXCLUSÃO
+                // =========================================
+
                 System.out.println("\n=== TESTE DE EXCLUSÃO ===");
 
                 try {
@@ -110,36 +332,69 @@ public class Main {
 
                 } catch (SQLException e) {
                     System.out.println(
-                        "Não foi possível excluir o ativo: "
-                        + e.getMessage()
+                            "Não foi possível excluir o ativo: "
+                                    + e.getMessage()
                     );
                 }
 
-                // Excluir os chamados associados.
-                for (ChamadoSuporte c : chamados) {
-                    chamadoDAO.excluir(c.getId());
+                boolean chamadoExcluido =
+                        chamadoDAO.excluir(chamadoSalvo.getId());
+
+                if (chamadoExcluido) {
+                    System.out.println("Chamado excluído com sucesso!");
                 }
 
-                // Agora excluir o ativo.
-                boolean excluido = ativoDAO.excluir(ativoSalvo.getId());
+                boolean ativoExcluido =
+                        ativoDAO.excluir(ativoSalvo.getId());
 
-                if (excluido) {
+                if (ativoExcluido) {
                     System.out.println("Ativo excluído com sucesso!");
                 }
 
-                // Testar exclusão de ID inexistente.
+                // =========================================
+                // EXCLUSÕES DE REGISTROS INEXISTENTES
+                // =========================================
+
                 System.out.println(
-                    "\n=== TESTE DE EXCLUSÃO DE ID INEXISTENTE ==="
+                        "\n=== EXCLUSÃO DE CHAMADO INEXISTENTE ==="
                 );
 
-                boolean exclusaoInexistente = ativoDAO.excluir(9999);
-
-                if (!exclusaoInexistente) {
+                if (!chamadoDAO.excluir(9999)) {
                     System.out.println(
-                        "Aviso: Nenhum ativo foi localizado com o ID informado."
+                            "Nenhum chamado encontrado com esse ID."
                     );
                 }
+
+                System.out.println(
+                        "\n=== EXCLUSÃO DE ATIVO INEXISTENTE ==="
+                );
+
+                if (!ativoDAO.excluir(9999)) {
+                    System.out.println(
+                            "Nenhum ativo encontrado com esse ID."
+                    );
+                }
+
+                // =========================================
+                // LIMPEZA DOS ATIVOS DE TESTE
+                // =========================================
+
+                System.out.println("\n=== LIMPEZA DOS ATIVOS DE TESTE ===");
+
+                for (AtivoTI ativo : ativosTeste) {
+                    if (ativoDAO.excluir(ativo.getId())) {
+                        System.out.println(
+                                "Ativo de teste excluído: "
+                                + ativo.getCodigoPatrimonio()
+                        );
+                    }
+                }
             }
+
+        } catch (FalhaConexaoBDException e) {
+            System.out.println("Falha ao conectar ao banco de dados:");
+            System.out.println(e.getMessage());
+            e.printStackTrace();
 
         } catch (SQLException e) {
             System.out.println("Erro ao acessar o banco de dados:");
@@ -147,3 +402,8 @@ public class Main {
         }
     }
 }
+
+
+
+
+

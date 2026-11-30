@@ -1,5 +1,6 @@
 package model;
 
+// EstacaoTrabalho é uma subclasse de AtivoTI.
 public class EstacaoTrabalho extends AtivoTI {
 
     private String setor;
@@ -9,8 +10,8 @@ public class EstacaoTrabalho extends AtivoTI {
                            String setor, String monitor) {
 
         super(id, nome, patrimonio, valor);
-        this.setor = setor;
-        this.monitor = monitor;
+        setSetor(setor);
+        setMonitor(monitor);
     }
 
     public String getSetor() {
@@ -18,6 +19,13 @@ public class EstacaoTrabalho extends AtivoTI {
     }
 
     public void setSetor(String setor) {
+
+        if (setor == null || setor.trim().isEmpty()) {
+            throw new IllegalArgumentException(
+                    "O setor não pode ficar vazio."
+            );
+        }
+
         this.setor = setor;
     }
 
@@ -26,9 +34,17 @@ public class EstacaoTrabalho extends AtivoTI {
     }
 
     public void setMonitor(String monitor) {
+
+        if (monitor == null || monitor.trim().isEmpty()) {
+            throw new IllegalArgumentException(
+                    "O monitor não pode ficar vazio."
+            );
+        }
+
         this.monitor = monitor;
     }
 
+    // Implementação do cálculo de manutenção da estação.
     @Override
     public double calcularCustoManutencaoMensal() {
         return 150.00;

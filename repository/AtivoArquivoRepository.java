@@ -1,4 +1,3 @@
-
 package repository;
 
 import domain.AtivoTI;
@@ -13,9 +12,10 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-public class AtivoArquivoRepository {
+public class AtivoArquivoRepository implements IPersistencia {
 
     // EXPORTAR: salvar os ativos em um arquivo CSV
+    @Override
     public void salvarTodos(List<AtivoTI> ativos, String caminhoArquivo) {
 
         try (BufferedWriter writer = Files.newBufferedWriter(
@@ -55,6 +55,7 @@ public class AtivoArquivoRepository {
     }
 
     // IMPORTAR: carregar os ativos de um arquivo CSV
+    @Override
     public List<AtivoTI> carregarTodos(String caminhoArquivo) {
 
         List<AtivoTI> ativos = new ArrayList<>();

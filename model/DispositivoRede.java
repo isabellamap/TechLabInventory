@@ -1,5 +1,6 @@
 package model;
 
+// DispositivoRede é uma subclasse de AtivoTI.
 public class DispositivoRede extends AtivoTI {
 
     private String tipoDispositivo;
@@ -9,8 +10,8 @@ public class DispositivoRede extends AtivoTI {
                            String tipoDispositivo, int quantidadePortas) {
 
         super(id, nome, patrimonio, valor);
-        this.tipoDispositivo = tipoDispositivo;
-        this.quantidadePortas = quantidadePortas;
+        setTipoDispositivo(tipoDispositivo);
+        setQuantidadePortas(quantidadePortas);
     }
 
     public String getTipoDispositivo() {
@@ -18,6 +19,13 @@ public class DispositivoRede extends AtivoTI {
     }
 
     public void setTipoDispositivo(String tipoDispositivo) {
+
+        if (tipoDispositivo == null || tipoDispositivo.trim().isEmpty()) {
+            throw new IllegalArgumentException(
+                    "O tipo do dispositivo não pode ficar vazio."
+            );
+        }
+
         this.tipoDispositivo = tipoDispositivo;
     }
 
@@ -26,9 +34,17 @@ public class DispositivoRede extends AtivoTI {
     }
 
     public void setQuantidadePortas(int quantidadePortas) {
+
+        if (quantidadePortas < 1) {
+            throw new IllegalArgumentException(
+                    "A quantidade de portas deve ser maior que zero."
+            );
+        }
+
         this.quantidadePortas = quantidadePortas;
     }
 
+    // Implementação do cálculo de manutenção do dispositivo de rede.
     @Override
     public double calcularCustoManutencaoMensal() {
         return 100.00;
@@ -41,3 +57,4 @@ public class DispositivoRede extends AtivoTI {
                 + ", Quantidade de portas=" + quantidadePortas;
     }
 }
+

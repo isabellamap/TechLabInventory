@@ -10,30 +10,32 @@ public abstract class AtivoTI {
     private String modelo;
     private LocalDate dataAquisicao;
     private String status;
-
-    // Mantido para compatibilidade com o banco atual.
     private double valor;
 
+    // Construtor vazio.
     public AtivoTI() {
     }
 
+    // Construtor utilizado no cadastro de ativos.
     public AtivoTI(int id, String modelo, String codigoPatrimonio, double valor) {
-        this.id = id;
-        this.modelo = modelo;
-        this.codigoPatrimonio = codigoPatrimonio;
-        this.valor = valor;
-        this.dataAquisicao = LocalDate.now();
-        this.status = "ATIVO";
+        setId(id);
+        setModelo(modelo);
+        setCodigoPatrimonio(codigoPatrimonio);
+        setValor(valor);
+        setDataAquisicao(LocalDate.now());
+        setStatus("ATIVO");
     }
 
+    // Construtor completo.
     public AtivoTI(int id, String codigoPatrimonio, String modelo,
                    LocalDate dataAquisicao, String status, double valor) {
-        this.id = id;
-        this.codigoPatrimonio = codigoPatrimonio;
-        this.modelo = modelo;
-        this.dataAquisicao = dataAquisicao;
-        this.status = status;
-        this.valor = valor;
+
+        setId(id);
+        setCodigoPatrimonio(codigoPatrimonio);
+        setModelo(modelo);
+        setDataAquisicao(dataAquisicao);
+        setStatus(status);
+        setValor(valor);
     }
 
     // Cada equipamento calcula seu próprio custo de manutenção.
@@ -44,6 +46,13 @@ public abstract class AtivoTI {
     }
 
     public void setId(int id) {
+
+        if (id < 0) {
+            throw new IllegalArgumentException(
+                    "O ID não pode ser negativo."
+            );
+        }
+
         this.id = id;
     }
 
@@ -52,6 +61,14 @@ public abstract class AtivoTI {
     }
 
     public void setCodigoPatrimonio(String codigoPatrimonio) {
+
+        if (codigoPatrimonio == null ||
+                codigoPatrimonio.trim().isEmpty()) {
+            throw new IllegalArgumentException(
+                    "O código de patrimônio não pode ficar vazio."
+            );
+        }
+
         this.codigoPatrimonio = codigoPatrimonio;
     }
 
@@ -60,6 +77,13 @@ public abstract class AtivoTI {
     }
 
     public void setModelo(String modelo) {
+
+        if (modelo == null || modelo.trim().isEmpty()) {
+            throw new IllegalArgumentException(
+                    "O modelo não pode ficar vazio."
+            );
+        }
+
         this.modelo = modelo;
     }
 
@@ -68,6 +92,19 @@ public abstract class AtivoTI {
     }
 
     public void setDataAquisicao(LocalDate dataAquisicao) {
+
+        if (dataAquisicao == null) {
+            throw new IllegalArgumentException(
+                    "A data de aquisição não pode ser nula."
+            );
+        }
+
+        if (dataAquisicao.isAfter(LocalDate.now())) {
+            throw new IllegalArgumentException(
+                    "A data de aquisição não pode ser futura."
+            );
+        }
+
         this.dataAquisicao = dataAquisicao;
     }
 
@@ -75,7 +112,19 @@ public abstract class AtivoTI {
         return status;
     }
 
+    // Valida o status antes de alterar o equipamento.
     public void setStatus(String status) {
+
+        if (status == null ||
+                !(status.equals("ATIVO") ||
+                  status.equals("EM_MANUTENCAO") ||
+                  status.equals("INATIVO"))) {
+
+            throw new StatusAtivoInvalidoException(
+                    "Status inválido! Utilize ATIVO, EM_MANUTENCAO ou INATIVO."
+            );
+        }
+
         this.status = status;
     }
 
@@ -84,24 +133,15 @@ public abstract class AtivoTI {
     }
 
     public void setValor(double valor) {
+
+        if (valor < 0 || Double.isNaN(valor) ||
+                Double.isInfinite(valor)) {
+            throw new IllegalArgumentException(
+                    "O valor do equipamento deve ser válido e não negativo."
+            );
+        }
+
         this.valor = valor;
-    }
-
-    // Métodos de compatibilidade com a versão anterior do projeto.
-    public String getNome() {
-        return modelo;
-    }
-
-    public void setNome(String nome) {
-        this.modelo = nome;
-    }
-
-    public String getPatrimonio() {
-        return codigoPatrimonio;
-    }
-
-    public void setPatrimonio(String patrimonio) {
-        this.codigoPatrimonio = patrimonio;
     }
 
     @Override
@@ -116,3 +156,5 @@ public abstract class AtivoTI {
                 '}';
     }
 }
+
+

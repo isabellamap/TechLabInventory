@@ -4,6 +4,7 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -21,19 +22,41 @@ public class ChamadoDAO {
         this.conexao = conexao;
     }
 
-    // CREATE: salvar um chamado.
+    // Verifica se o chamado e o ativo relacionado foram informados.
+    private void validarChamado(ChamadoSuporte chamado) {
+
+        if (chamado == null) {
+            throw new IllegalArgumentException(
+                    "O chamado não pode ser nulo."
+            );
+        }
+
+        if (chamado.getAtivoRelacionado() == null) {
+            throw new IllegalArgumentException(
+                    "O chamado precisa estar relacionado a um ativo."
+            );
+        }
+    }
+
+    // CREATE: salvar um chamado com todos os seus dados.
     public void salvar(ChamadoSuporte chamado) throws SQLException {
 
+        validarChamado(chamado);
+
         String sql = """
-            INSERT INTO chamados (descricao, status, ativo_id)
-            VALUES (?, ?, ?)
+            INSERT INTO chamados
+            (titulo, descricao, prioridade, data_abertura, status, ativo_id)
+            VALUES (?, ?, ?, ?, ?, ?)
         """;
 
         try (PreparedStatement stmt = conexao.prepareStatement(sql)) {
 
-            stmt.setString(1, chamado.getDescricao());
-            stmt.setString(2, chamado.getStatus());
-            stmt.setInt(3, chamado.getAtivo().getId());
+            stmt.setString(1, chamado.getTitulo());
+            stmt.setString(2, chamado.getDescricao());
+            stmt.setString(3, chamado.getPrioridade());
+            stmt.setString(4, chamado.getDataAbertura().toString());
+            stmt.setString(5, chamado.getStatus());
+            stmt.setInt(6, chamado.getAtivoRelacionado().getId());
 
             stmt.executeUpdate();
         }
@@ -46,9 +69,26 @@ public class ChamadoDAO {
         List<ChamadoSuporte> chamados = new ArrayList<>();
 
         String sql = """
-            SELECT id, descricao, status, ativo_id
-            FROM chamados
-            WHERE ativo_id = ?
+            SELECT c.id AS chamado_id,
+                   c.titulo,
+                   c.descricao,
+                   c.prioridade,
+                   c.data_abertura,
+                   c.status,
+                   a.id AS ativo_id,
+                   a.nome,
+                   a.patrimonio,
+                   a.valor,
+                   a.tipo,
+                   a.ip_estatico,
+                   a.sistema_operacional,
+                   a.setor,
+                   a.monitor,
+                   a.tipo_dispositivo,
+                   a.quantidade_portas
+            FROM chamados c
+            INNER JOIN ativos a ON c.ativo_id = a.id
+            WHERE a.id = ?
         """;
 
         try (PreparedStatement stmt = conexao.prepareStatement(sql)) {
@@ -58,25 +98,8 @@ public class ChamadoDAO {
             try (ResultSet rs = stmt.executeQuery()) {
 
                 while (rs.next()) {
-
-                    // Objeto temporário para representar o ativo relacionado.
-                    AtivoTI ativo = new EstacaoTrabalho(
-                        rs.getInt("ativo_id"),
-                        "Ativo relacionado",
-                        "Não informado",
-                        0,
-                        "Não informado",
-                        "Não informado"
-                    );
-
-                    ChamadoSuporte chamado = new ChamadoSuporte(
-                        rs.getInt("id"),
-                        rs.getString("descricao"),
-                        rs.getString("status"),
-                        ativo
-                    );
-
-                    chamados.add(chamado);
+                    AtivoTI ativo = criarAtivo(rs);
+                    chamados.add(criarChamado(rs, ativo));
                 }
             }
         }
@@ -84,7 +107,7 @@ public class ChamadoDAO {
         return chamados;
     }
 
-    // READ: listar chamados com os dados completos dos ativos.
+    // READ: listar todos os chamados com os dados dos ativos.
     public List<ChamadoSuporte> listarTodosComAtivo()
             throws SQLException {
 
@@ -92,13 +115,22 @@ public class ChamadoDAO {
 
         String sql = """
             SELECT c.id AS chamado_id,
+                   c.titulo,
                    c.descricao,
+                   c.prioridade,
+                   c.data_abertura,
                    c.status,
                    a.id AS ativo_id,
                    a.nome,
                    a.patrimonio,
                    a.valor,
-                   a.tipo
+                   a.tipo,
+                   a.ip_estatico,
+                   a.sistema_operacional,
+                   a.setor,
+                   a.monitor,
+                   a.tipo_dispositivo,
+                   a.quantidade_portas
             FROM chamados c
             INNER JOIN ativos a ON c.ativo_id = a.id
         """;
@@ -107,53 +139,148 @@ public class ChamadoDAO {
              ResultSet rs = stmt.executeQuery()) {
 
             while (rs.next()) {
-
-                int id = rs.getInt("ativo_id");
-                String nome = rs.getString("nome");
-                String patrimonio = rs.getString("patrimonio");
-                double valor = rs.getDouble("valor");
-                String tipo = rs.getString("tipo");
-
-                AtivoTI ativo;
-
-                // Cria a subclasse de acordo com o tipo salvo no banco.
-                switch (tipo) {
-
-                    case "SERVIDOR":
-                        ativo = new Servidor(
-                            id, nome, patrimonio, valor,
-                            "Não informado", "Não informado"
-                        );
-                        break;
-
-                    case "REDE":
-                        ativo = new DispositivoRede(
-                            id, nome, patrimonio, valor,
-                            "Não informado", 0
-                        );
-                        break;
-
-                    case "ESTACAO":
-                    default:
-                        ativo = new EstacaoTrabalho(
-                            id, nome, patrimonio, valor,
-                            "Não informado", "Não informado"
-                        );
-                        break;
-                }
-
-                ChamadoSuporte chamado = new ChamadoSuporte(
-                    rs.getInt("chamado_id"),
-                    rs.getString("descricao"),
-                    rs.getString("status"),
-                    ativo
-                );
-
-                chamados.add(chamado);
+                AtivoTI ativo = criarAtivo(rs);
+                chamados.add(criarChamado(rs, ativo));
             }
         }
 
         return chamados;
+    }
+
+    // READ: buscar um chamado pelo ID.
+    public ChamadoSuporte buscarPorId(int id) throws SQLException {
+
+        String sql = """
+            SELECT c.id AS chamado_id,
+                   c.titulo,
+                   c.descricao,
+                   c.prioridade,
+                   c.data_abertura,
+                   c.status,
+                   a.id AS ativo_id,
+                   a.nome,
+                   a.patrimonio,
+                   a.valor,
+                   a.tipo,
+                   a.ip_estatico,
+                   a.sistema_operacional,
+                   a.setor,
+                   a.monitor,
+                   a.tipo_dispositivo,
+                   a.quantidade_portas
+            FROM chamados c
+            INNER JOIN ativos a ON c.ativo_id = a.id
+            WHERE c.id = ?
+        """;
+
+        try (PreparedStatement stmt = conexao.prepareStatement(sql)) {
+
+            stmt.setInt(1, id);
+
+            try (ResultSet rs = stmt.executeQuery()) {
+
+                if (rs.next()) {
+                    AtivoTI ativo = criarAtivo(rs);
+                    return criarChamado(rs, ativo);
+                }
+            }
+        }
+
+        return null;
+    }
+
+    // UPDATE: atualizar os dados de um chamado.
+    public boolean atualizar(ChamadoSuporte chamado)
+            throws SQLException {
+
+        validarChamado(chamado);
+
+        String sql = """
+            UPDATE chamados
+            SET titulo = ?,
+                descricao = ?,
+                prioridade = ?,
+                data_abertura = ?,
+                status = ?,
+                ativo_id = ?
+            WHERE id = ?
+        """;
+
+        try (PreparedStatement stmt = conexao.prepareStatement(sql)) {
+
+            stmt.setString(1, chamado.getTitulo());
+            stmt.setString(2, chamado.getDescricao());
+            stmt.setString(3, chamado.getPrioridade());
+            stmt.setString(4, chamado.getDataAbertura().toString());
+            stmt.setString(5, chamado.getStatus());
+            stmt.setInt(6, chamado.getAtivoRelacionado().getId());
+            stmt.setInt(7, chamado.getId());
+
+            return stmt.executeUpdate() > 0;
+        }
+    }
+
+    // Monta o chamado utilizando os dados recuperados do banco.
+    private ChamadoSuporte criarChamado(
+            ResultSet rs, AtivoTI ativo) throws SQLException {
+
+        LocalDateTime dataAbertura = LocalDateTime.parse(
+                rs.getString("data_abertura")
+        );
+
+        return new ChamadoSuporte(
+                rs.getInt("chamado_id"),
+                rs.getString("titulo"),
+                rs.getString("descricao"),
+                rs.getString("prioridade"),
+                dataAbertura,
+                rs.getString("status"),
+                ativo
+        );
+    }
+
+    // Cria a subclasse correta de acordo com o tipo do equipamento.
+    private AtivoTI criarAtivo(ResultSet rs) throws SQLException {
+
+        int id = rs.getInt("ativo_id");
+        String nome = rs.getString("nome");
+        String patrimonio = rs.getString("patrimonio");
+        double valor = rs.getDouble("valor");
+        String tipo = rs.getString("tipo");
+
+        switch (tipo) {
+
+            case "SERVIDOR":
+                return new Servidor(
+                        id,
+                        nome,
+                        patrimonio,
+                        valor,
+                        rs.getString("ip_estatico"),
+                        rs.getString("sistema_operacional")
+                );
+
+            case "REDE":
+                return new DispositivoRede(
+                        id,
+                        nome,
+                        patrimonio,
+                        valor,
+                        rs.getString("tipo_dispositivo"),
+                        rs.getInt("quantidade_portas")
+                );
+
+            case "ESTACAO":
+            default:
+                return new EstacaoTrabalho(
+                        id,
+                        nome,
+                        patrimonio,
+                        valor,
+                        rs.getString("setor"),
+                        rs.getString("monitor")
+                );
+        }
     }
 
     // DELETE: excluir um chamado pelo ID.
@@ -169,3 +296,6 @@ public class ChamadoDAO {
         }
     }
 }
+
+
+

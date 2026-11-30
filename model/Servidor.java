@@ -1,5 +1,6 @@
 package model;
 
+// Servidor é uma subclasse de AtivoTI.
 public class Servidor extends AtivoTI {
 
     private String ipEstatico;
@@ -9,8 +10,8 @@ public class Servidor extends AtivoTI {
                     String ipEstatico, String sistemaOperacional) {
 
         super(id, nome, patrimonio, valor);
-        this.ipEstatico = ipEstatico;
-        this.sistemaOperacional = sistemaOperacional;
+        setIpEstatico(ipEstatico);
+        setSistemaOperacional(sistemaOperacional);
     }
 
     public String getIpEstatico() {
@@ -18,6 +19,13 @@ public class Servidor extends AtivoTI {
     }
 
     public void setIpEstatico(String ipEstatico) {
+
+        if (ipEstatico == null || ipEstatico.trim().isEmpty()) {
+            throw new IllegalArgumentException(
+                    "O IP estático não pode ficar vazio."
+            );
+        }
+
         this.ipEstatico = ipEstatico;
     }
 
@@ -26,9 +34,18 @@ public class Servidor extends AtivoTI {
     }
 
     public void setSistemaOperacional(String sistemaOperacional) {
+
+        if (sistemaOperacional == null ||
+                sistemaOperacional.trim().isEmpty()) {
+            throw new IllegalArgumentException(
+                    "O sistema operacional não pode ficar vazio."
+            );
+        }
+
         this.sistemaOperacional = sistemaOperacional;
     }
 
+    // Implementação do cálculo de manutenção do servidor.
     @Override
     public double calcularCustoManutencaoMensal() {
         return 500.00;
@@ -41,3 +58,4 @@ public class Servidor extends AtivoTI {
                 + ", Sistema Operacional='" + sistemaOperacional + '\'';
     }
 }
+
