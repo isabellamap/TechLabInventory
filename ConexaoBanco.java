@@ -1,6 +1,6 @@
-
 import java.sql.Connection;
 import java.sql.DriverManager;
+import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 
@@ -26,7 +26,8 @@ public class ConexaoBanco {
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 nome TEXT NOT NULL,
                 patrimonio TEXT NOT NULL,
-                valor REAL NOT NULL
+                valor REAL NOT NULL,
+                tipo TEXT NOT NULL DEFAULT 'ESTACAO'
             );
         """;
 
@@ -45,6 +46,29 @@ public class ConexaoBanco {
 
             stmt.execute(sqlAtivos);
             stmt.execute(sqlChamados);
+
+            // Verifica se a coluna tipo já existe.
+            boolean possuiTipo = false;
+
+            try (ResultSet rs = stmt.executeQuery(
+                    "PRAGMA table_info(ativos)")) {
+
+                while (rs.next()) {
+                    if ("tipo".equals(rs.getString("name"))) {
+                        possuiTipo = true;
+                        break;
+                    }
+                }
+            }
+
+            // Adiciona a coluna somente se ainda não existir.
+            if (!possuiTipo) {
+                stmt.execute("""
+                    ALTER TABLE ativos
+                    ADD COLUMN tipo TEXT NOT NULL DEFAULT 'ESTACAO'
+                """);
+            }
         }
     }
 }
+

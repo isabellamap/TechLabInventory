@@ -1,43 +1,47 @@
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.SQLException;
+import java.util.List;
 
 import dao.AtivoDAO;
 import dao.ChamadoDAO;
 import model.AtivoTI;
 import model.ChamadoSuporte;
-
-import java.sql.Connection;
-import java.sql.DriverManager;
-import java.sql.SQLException;
-import java.sql.Statement;
-import java.util.List;
+import model.EstacaoTrabalho;
 
 public class Main {
 
     public static void main(String[] args) {
 
         try {
+            // Inicializa o banco de dados.
             ConexaoBanco.inicializarBanco();
 
-            try (Connection conexao = DriverManager.getConnection("jdbc:sqlite:techlab.db")) {
+            try (Connection conexao =
+                    DriverManager.getConnection("jdbc:sqlite:techlab.db")) {
 
-                // Ativar as chaves estrangeiras
-                try (Statement stmt = conexao.createStatement()) {
+                // Ativa as chaves estrangeiras.
+                try (var stmt = conexao.createStatement()) {
                     stmt.execute("PRAGMA foreign_keys = ON;");
                 }
 
                 AtivoDAO ativoDAO = new AtivoDAO(conexao);
                 ChamadoDAO chamadoDAO = new ChamadoDAO(conexao);
 
-                // Inserir um novo ativo
-                AtivoTI novoAtivo = new AtivoTI(
+                // Criando uma estação de trabalho.
+                AtivoTI novoAtivo = new EstacaoTrabalho(
                     0,
                     "Notebook Dell Latitude",
                     "PAT-2026-001",
-                    4500.00
+                    4500.00,
+                    "TI",
+                    "Dell 24 polegadas"
                 );
 
+                // CREATE: inserir ativo.
                 ativoDAO.inserir(novoAtivo);
 
-                // Listar os ativos cadastrados
+                // READ: listar ativos.
                 List<AtivoTI> ativos = ativoDAO.listar();
 
                 System.out.println("=== ATIVOS CADASTRADOS ===");
@@ -46,10 +50,15 @@ public class Main {
                     System.out.println(ativo);
                 }
 
-                // Recuperar o último ativo cadastrado
+                if (ativos.isEmpty()) {
+                    System.out.println("Nenhum ativo cadastrado.");
+                    return;
+                }
+
+                // Recuperar o último ativo da lista.
                 AtivoTI ativoSalvo = ativos.get(ativos.size() - 1);
 
-                // Criar e salvar um chamado
+                // Criar e salvar um chamado.
                 ChamadoSuporte chamado = new ChamadoSuporte(
                     0,
                     "Troca de teclado defeituoso",
@@ -61,8 +70,8 @@ public class Main {
 
                 System.out.println("\nChamado registrado com sucesso!");
 
-                // Atualizar os dados do ativo
-                ativoSalvo.setNome("Notebook Dell Latitude 5420");
+                // UPDATE: atualizar os dados do ativo.
+                ativoSalvo.setModelo("Notebook Dell Latitude 5420");
                 ativoSalvo.setValor(4800.00);
 
                 boolean atualizado = ativoDAO.atualizar(ativoSalvo);
@@ -71,7 +80,7 @@ public class Main {
                     System.out.println("\nAtivo atualizado com sucesso!");
                 }
 
-                // Listar chamados vinculados ao ativo
+                // Listar chamados vinculados ao ativo.
                 System.out.println("\n=== CHAMADOS DO ATIVO ===");
 
                 List<ChamadoSuporte> chamados =
@@ -81,8 +90,10 @@ public class Main {
                     System.out.println(c);
                 }
 
-                // Testar o INNER JOIN
-                System.out.println("\n=== CHAMADOS COM DADOS COMPLETOS DOS ATIVOS ===");
+                // Testar INNER JOIN.
+                System.out.println(
+                    "\n=== CHAMADOS COM DADOS COMPLETOS DOS ATIVOS ==="
+                );
 
                 List<ChamadoSuporte> chamadosComAtivo =
                     chamadoDAO.listarTodosComAtivo();
@@ -91,35 +102,42 @@ public class Main {
                     System.out.println(c);
                 }
 
-                // Tentar excluir o ativo enquanto possui chamado
+                // Tentar excluir o ativo enquanto possui chamado.
                 System.out.println("\n=== TESTE DE EXCLUSÃO ===");
 
                 try {
                     ativoDAO.excluir(ativoSalvo.getId());
+
                 } catch (SQLException e) {
-                    System.out.println("Não foi possível excluir o ativo: "
-                        + e.getMessage());
+                    System.out.println(
+                        "Não foi possível excluir o ativo: "
+                        + e.getMessage()
+                    );
                 }
 
-                // Excluir primeiro os chamados associados
+                // Excluir os chamados associados.
                 for (ChamadoSuporte c : chamados) {
                     chamadoDAO.excluir(c.getId());
                 }
 
-                // Agora excluir o ativo
+                // Agora excluir o ativo.
                 boolean excluido = ativoDAO.excluir(ativoSalvo.getId());
 
                 if (excluido) {
                     System.out.println("Ativo excluído com sucesso!");
                 }
 
-                // Testar exclusão de um ativo inexistente
-                System.out.println("\n=== TESTE DE EXCLUSÃO DE ID INEXISTENTE ===");
+                // Testar exclusão de ID inexistente.
+                System.out.println(
+                    "\n=== TESTE DE EXCLUSÃO DE ID INEXISTENTE ==="
+                );
 
                 boolean exclusaoInexistente = ativoDAO.excluir(9999);
 
                 if (!exclusaoInexistente) {
-                    System.out.println("Aviso: Nenhum ativo foi localizado com o ID informado. Exclusão não efetuada.");
+                    System.out.println(
+                        "Aviso: Nenhum ativo foi localizado com o ID informado."
+                    );
                 }
             }
 

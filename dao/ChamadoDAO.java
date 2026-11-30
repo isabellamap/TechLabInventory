@@ -1,14 +1,17 @@
-
 package dao;
 
-import model.AtivoTI;
-import model.ChamadoSuporte;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.List;
+
+import model.AtivoTI;
+import model.ChamadoSuporte;
+import model.DispositivoRede;
+import model.EstacaoTrabalho;
+import model.Servidor;
 
 public class ChamadoDAO {
 
@@ -18,10 +21,13 @@ public class ChamadoDAO {
         this.conexao = conexao;
     }
 
-    // Salvar um chamado
+    // CREATE: salvar um chamado.
     public void salvar(ChamadoSuporte chamado) throws SQLException {
 
-        String sql = "INSERT INTO chamados (descricao, status, ativo_id) VALUES (?, ?, ?)";
+        String sql = """
+            INSERT INTO chamados (descricao, status, ativo_id)
+            VALUES (?, ?, ?)
+        """;
 
         try (PreparedStatement stmt = conexao.prepareStatement(sql)) {
 
@@ -33,12 +39,17 @@ public class ChamadoDAO {
         }
     }
 
-    // Listar chamados vinculados a um ativo
-    public List<ChamadoSuporte> listarPorAtivo(int ativoId) throws SQLException {
+    // READ: listar chamados vinculados a um ativo.
+    public List<ChamadoSuporte> listarPorAtivo(int ativoId)
+            throws SQLException {
 
         List<ChamadoSuporte> chamados = new ArrayList<>();
 
-        String sql = "SELECT id, descricao, status, ativo_id FROM chamados WHERE ativo_id = ?";
+        String sql = """
+            SELECT id, descricao, status, ativo_id
+            FROM chamados
+            WHERE ativo_id = ?
+        """;
 
         try (PreparedStatement stmt = conexao.prepareStatement(sql)) {
 
@@ -48,14 +59,21 @@ public class ChamadoDAO {
 
                 while (rs.next()) {
 
-                    AtivoTI ativoStub = new AtivoTI();
-                    ativoStub.setId(rs.getInt("ativo_id"));
+                    // Objeto temporário para representar o ativo relacionado.
+                    AtivoTI ativo = new EstacaoTrabalho(
+                        rs.getInt("ativo_id"),
+                        "Ativo relacionado",
+                        "Não informado",
+                        0,
+                        "Não informado",
+                        "Não informado"
+                    );
 
                     ChamadoSuporte chamado = new ChamadoSuporte(
                         rs.getInt("id"),
                         rs.getString("descricao"),
                         rs.getString("status"),
-                        ativoStub
+                        ativo
                     );
 
                     chamados.add(chamado);
@@ -66,9 +84,9 @@ public class ChamadoDAO {
         return chamados;
     }
 
-
-    // Listar todos os chamados com os dados completos dos ativos
-    public List<ChamadoSuporte> listarTodosComAtivo() throws SQLException {
+    // READ: listar chamados com os dados completos dos ativos.
+    public List<ChamadoSuporte> listarTodosComAtivo()
+            throws SQLException {
 
         List<ChamadoSuporte> chamados = new ArrayList<>();
 
@@ -79,9 +97,10 @@ public class ChamadoDAO {
                    a.id AS ativo_id,
                    a.nome,
                    a.patrimonio,
-                   a.valor
+                   a.valor,
+                   a.tipo
             FROM chamados c
-            INNER JOIN ativos a ON c.ativo_id = a.id;
+            INNER JOIN ativos a ON c.ativo_id = a.id
         """;
 
         try (PreparedStatement stmt = conexao.prepareStatement(sql);
@@ -89,12 +108,39 @@ public class ChamadoDAO {
 
             while (rs.next()) {
 
-                AtivoTI ativo = new AtivoTI(
-                    rs.getInt("ativo_id"),
-                    rs.getString("nome"),
-                    rs.getString("patrimonio"),
-                    rs.getDouble("valor")
-                );
+                int id = rs.getInt("ativo_id");
+                String nome = rs.getString("nome");
+                String patrimonio = rs.getString("patrimonio");
+                double valor = rs.getDouble("valor");
+                String tipo = rs.getString("tipo");
+
+                AtivoTI ativo;
+
+                // Cria a subclasse de acordo com o tipo salvo no banco.
+                switch (tipo) {
+
+                    case "SERVIDOR":
+                        ativo = new Servidor(
+                            id, nome, patrimonio, valor,
+                            "Não informado", "Não informado"
+                        );
+                        break;
+
+                    case "REDE":
+                        ativo = new DispositivoRede(
+                            id, nome, patrimonio, valor,
+                            "Não informado", 0
+                        );
+                        break;
+
+                    case "ESTACAO":
+                    default:
+                        ativo = new EstacaoTrabalho(
+                            id, nome, patrimonio, valor,
+                            "Não informado", "Não informado"
+                        );
+                        break;
+                }
 
                 ChamadoSuporte chamado = new ChamadoSuporte(
                     rs.getInt("chamado_id"),
@@ -110,8 +156,7 @@ public class ChamadoDAO {
         return chamados;
     }
 
-
-    // Excluir um chamado pelo ID
+    // DELETE: excluir um chamado pelo ID.
     public boolean excluir(int id) throws SQLException {
 
         String sql = "DELETE FROM chamados WHERE id = ?";
@@ -120,9 +165,7 @@ public class ChamadoDAO {
 
             stmt.setInt(1, id);
 
-            int linhasAfetadas = stmt.executeUpdate();
-
-            return linhasAfetadas > 0;
+            return stmt.executeUpdate() > 0;
         }
     }
 }
